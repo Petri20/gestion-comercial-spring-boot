@@ -1,8 +1,10 @@
 package com.valentin.gestion.error;
 
+import com.valentin.gestion.auth.CredencialesInvalidasException;
 import com.valentin.gestion.cliente.ClienteNoEncontradoException;
 import com.valentin.gestion.cliente.EmailYaRegistradoException;
 import com.valentin.gestion.producto.ProductoNoEncontradoException;
+import com.valentin.gestion.usuario.UsuarioYaExisteException;
 import com.valentin.gestion.venta.StockInsuficienteException;
 import com.valentin.gestion.venta.VentaNoEncontradaException;
 import org.springframework.http.HttpStatus;
@@ -30,10 +32,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
             StockInsuficienteException.class,
-            EmailYaRegistradoException.class})
+            EmailYaRegistradoException.class,
+            UsuarioYaExisteException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     public ProblemDetail conflicto(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ProblemDetail credencialesInvalidas(CredencialesInvalidasException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
