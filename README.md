@@ -1,6 +1,6 @@
 # API de Gestión Comercial — Java y Spring Boot
 
-API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones y manejo centralizado de errores. Proyecto de portfolio personal, **en desarrollo**: por ahora incluye la gestión de productos y se va a ampliar con clientes, ventas y autenticación.
+API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones, manejo centralizado de errores y **registro de ventas con descuento de stock transaccional**. Proyecto de portfolio personal, **en desarrollo**: hoy cubre productos, clientes y ventas, y se va a ampliar con autenticación y tests.
 
 ## 🎯 Objetivo del proyecto
 
@@ -8,7 +8,7 @@ Llevar al backend un dominio que ya modelé en SQL y Excel (productos, clientes,
 
 ## 🛠️ Tecnologías
 
-- Java
+- Java 21
 - Spring Boot (Spring Web)
 - Spring Data JPA / Hibernate
 - Bean Validation (Jakarta Validation)
@@ -18,33 +18,52 @@ Llevar al backend un dominio que ya modelé en SQL y Excel (productos, clientes,
 
 ## 🗂️ Arquitectura
 
-El proyecto separa responsabilidades en capas:
+El proyecto separa responsabilidades en capas y organiza el código por módulo de negocio:
 
 ```
 src/main/java/com/valentin/gestion
 │
 ├── producto
 │   ├── Producto.java                       # Entidad JPA
-│   ├── ProductoRepository.java             # Acceso a datos (Spring Data JPA)
-│   ├── ProductoService.java                # Lógica de negocio y transacciones
-│   ├── ProductoController.java             # Endpoints REST
-│   ├── ProductoRequest.java                # DTO de entrada, con validaciones
-│   ├── ProductoResponse.java               # DTO de salida
-│   └── ProductoNoEncontradoException.java  # Excepción de dominio
+│   ├── ProductoRepository.java
+│   ├── ProductoService.java
+│   ├── ProductoController.java
+│   ├── ProductoRequest.java / ProductoResponse.java   # DTOs
+│   └── ProductoNoEncontradoException.java
+│
+├── cliente
+│   ├── Cliente.java
+│   ├── ClienteRepository.java
+│   ├── ClienteService.java
+│   ├── ClienteController.java
+│   ├── ClienteRequest.java / ClienteResponse.java
+│   ├── ClienteNoEncontradoException.java
+│   └── EmailYaRegistradoException.java
+│
+├── venta
+│   ├── Venta.java                          # Cabecera de la venta
+│   ├── DetalleVenta.java                   # Línea de venta (producto, cantidad, precio)
+│   ├── VentaRepository.java
+│   ├── VentaService.java                   # Registro transaccional de ventas
+│   ├── VentaController.java
+│   ├── VentaRequest.java / ItemVentaRequest.java
+│   ├── VentaResponse.java / ItemVentaResponse.java
+│   ├── VentaNoEncontradaException.java
+│   └── StockInsuficienteException.java
 │
 └── error
     └── GlobalExceptionHandler.java         # Manejo centralizado de errores
 ```
 
 - **Controller:** recibe el pedido HTTP y devuelve la respuesta con el código de estado correcto.
-- **Service:** concentra la lógica y las transacciones.
+- **Service:** concentra la lógica de negocio y las transacciones.
 - **Repository:** se comunica con la base de datos.
-- **DTOs:** la API no expone la entidad directamente; recibe y devuelve objetos específicos.
-- **GlobalExceptionHandler:** traduce las excepciones a respuestas `404` y `400` con un formato uniforme.
+- **DTOs:** la API no expone las entidades directamente; recibe y devuelve objetos específicos.
+- **GlobalExceptionHandler:** traduce las excepciones a respuestas `400`, `404` y `409` con un formato uniforme.
 
 ## 🔌 Endpoints
 
-Ruta base: `/api/productos`
+### Productos — `/api/productos`
 
 | Método | Endpoint              | Descripción                   | Respuesta exitosa |
 |--------|------------------------|--------------------------------|:-----------------:|
@@ -54,25 +73,46 @@ Ruta base: `/api/productos`
 | PUT    | `/api/productos/{id}`  | Modifica un producto existente | 200               |
 | DELETE | `/api/productos/{id}`  | Elimina un producto            | 204               |
 
-### Modelo de datos
+### Clientes — `/api/clientes`
 
-| Campo    | Tipo    | Reglas                       |
-|----------|---------|-------------------------------|
-| `id`     | Long    | Generado automáticamente      |
-| `nombre` | String  | Obligatorio, no puede ser vacío |
-| `precio` | Decimal | Obligatorio, mayor a 0        |
-| `stock`  | Integer | Obligatorio, mayor o igual a 0 |
+| Método | Endpoint              | Descripción                   | Respuesta exitosa |
+|--------|------------------------|--------------------------------|:-----------------:|
+| GET    | `/api/clientes`        | Lista todos los clientes       | 200               |
+| GET    | `/api/clientes/{id}`   | Obtiene un cliente por id      | 200               |
+| POST   | `/api/clientes`        | Crea un cliente                | 201               |
+| PUT    | `/api/clientes/{id}`   | Modifica un cliente existente  | 200               |
 
-### Ejemplo: crear un producto
+### Ventas — `/api/ventas`
+
+| Método | Endpoint              | Descripción                                       | Respuesta exitosa |
+|--------|------------------------|----------------------------------------------------|:-----------------:|
+| POST   | `/api/ventas`          | Registra una venta y descuenta el stock            | 201               |
+| GET    | `/api/ventas`          | Lista todas las ventas                             | 200               |
+| GET    | `/api/ventas/{id}`     | Obtiene una venta con su detalle                   | 200               |
+
+## 📐 Modelo de datos
+
+| Entidad        | Campos principales                                                    |
+|----------------|------------------------------------------------------------------------|
+| `Producto`     | `id`, `nombre`, `precio` (> 0), `stock` (>= 0)                         |
+| `Cliente`      | `id`, `nombre`, `email` (único y con formato válido)                   |
+| `Venta`        | `id`, `cliente`, `fecha`, `total`, lista de `DetalleVenta`             |
+| `DetalleVenta` | `producto`, `cantidad` (> 0), `precioUnitario` (precio al momento de la venta) |
+
+Relaciones: un cliente tiene muchas ventas, una venta tiene muchos detalles, y cada detalle referencia un producto.
+
+## 💼 Ejemplo: registrar una venta
 
 ```http
-POST /api/productos
+POST /api/ventas
 Content-Type: application/json
 
 {
-  "nombre": "Resma A4",
-  "precio": 4500,
-  "stock": 120
+  "clienteId": 1,
+  "items": [
+    { "productoId": 1, "cantidad": 10 },
+    { "productoId": 2, "cantidad": 2 }
+  ]
 }
 ```
 
@@ -81,38 +121,55 @@ Respuesta `201 Created`:
 ```json
 {
   "id": 1,
-  "nombre": "Resma A4",
-  "precio": 4500,
-  "stock": 120
+  "fecha": "2026-12-05T11:30:00",
+  "clienteId": 1,
+  "cliente": "Estudio Ríos",
+  "items": [
+    { "productoId": 1, "producto": "Resma A4", "cantidad": 10, "precioUnitario": 4500, "subtotal": 45000 },
+    { "productoId": 2, "producto": "Toner HP 85A", "cantidad": 2, "precioUnitario": 32000, "subtotal": 64000 }
+  ],
+  "total": 109000
 }
 ```
 
-### Manejo de errores
+### Control de stock transaccional
 
-Producto inexistente (`GET /api/productos/99`) → `404 Not Found`:
+`VentaService.registrar` está anotado con `@Transactional`. Al registrar una venta se valida el stock de cada producto y se descuenta en la misma transacción. Si **cualquier** ítem falla (producto inexistente o stock insuficiente), se revierte todo: no queda guardada la venta ni se modifica el stock de los ítems anteriores.
+
+Cada detalle guarda el `precioUnitario` vigente al momento de la venta, por lo que un cambio posterior de precio no altera las ventas ya registradas.
+
+## ⚠️ Manejo de errores
+
+| Código | Cuándo ocurre |
+|:------:|----------------|
+| `400`  | Datos inválidos (campos obligatorios, precio o cantidad no positivos, email mal formado) o JSON mal formado |
+| `404`  | Producto, cliente o venta inexistente |
+| `409`  | Stock insuficiente o email de cliente ya registrado |
+
+Ejemplo de stock insuficiente (`409 Conflict`):
 
 ```json
 {
-  "status": 404,
-  "detail": "No existe un producto con id 99"
+  "status": 409,
+  "detail": "Stock insuficiente para 'Toner HP 85A': disponible 3, solicitado 99"
 }
 ```
 
-Datos inválidos (precio negativo, nombre vacío, etc.) → `400 Bad Request`, con el detalle de cada campo:
+Ejemplo de datos inválidos (`400 Bad Request`):
 
 ```json
 {
   "status": 400,
   "detail": "Datos inválidos",
   "errores": {
-    "precio": "El precio debe ser mayor a 0"
+    "items[0].cantidad": "La cantidad debe ser mayor a 0"
   }
 }
 ```
 
 ## 🚀 Cómo correrlo
 
-Requisitos: JDK instalado (versión 21 o superior). No hace falta instalar Maven: el proyecto incluye el wrapper `mvnw`.
+Requisitos: JDK 21. No hace falta instalar Maven: el proyecto incluye el wrapper `mvnw`.
 
 ```bash
 # Linux / Mac
@@ -128,7 +185,7 @@ La API queda escuchando en `http://localhost:8080`.
 
 ## 🗺️ Próximos pasos
 
-- [ ] Clientes y ventas, con descuento de stock transaccional
+- [x] Productos, clientes y ventas, con descuento de stock transaccional
 - [ ] Autenticación con JWT y roles (administrador / vendedor)
 - [ ] Tests unitarios y de integración (JUnit y Mockito)
 - [ ] Documentación con Swagger / OpenAPI
