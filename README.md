@@ -112,7 +112,7 @@ Datos inválidos (precio negativo, nombre vacío, etc.) → `400 Bad Request`, c
 
 ## 🚀 Cómo correrlo
 
-Requisitos: JDK instalado (versión 17 o superior). No hace falta instalar Maven: el proyecto incluye el wrapper `mvnw`.
+Requisitos: JDK instalado (versión 21 o superior). No hace falta instalar Maven: el proyecto incluye el wrapper `mvnw`.
 
 ```bash
 # Linux / Mac
