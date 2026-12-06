@@ -1,6 +1,6 @@
 # API de Gestión Comercial — Java y Spring Boot
 
-API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones, manejo centralizado de errores, **autenticación con JWT y roles** y **registro de ventas con descuento de stock transaccional**. Proyecto de portfolio personal, **en desarrollo**: hoy cubre productos, clientes, ventas y seguridad, y se va a ampliar con tests automatizados.
+API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones, manejo centralizado de errores, **autenticación con JWT y roles** y **registro de ventas con descuento de stock transaccional**. Proyecto de portfolio personal, **en desarrollo**: hoy cubre productos, clientes, ventas, seguridad y una suite de 30 tests automatizados, y se va a ampliar con documentación Swagger y Docker.
 
 ## 🎯 Objetivo del proyecto
 
@@ -13,6 +13,7 @@ Llevar al backend un dominio que ya modelé en SQL y Excel (productos, clientes,
 - Spring Data JPA / Hibernate
 - Spring Security (autenticación JWT y autorización por roles)
 - Bean Validation (Jakarta Validation)
+- JUnit 5, Mockito y AssertJ (tests unitarios y de integración)
 - H2 (base de datos en memoria, para desarrollo)
 - Maven
 - Postman (pruebas manuales de los endpoints)
@@ -219,6 +220,23 @@ Ejemplo de permisos insuficientes (`403 Forbidden`):
 }
 ```
 
+## 🧪 Tests
+
+Suite de **30 tests automatizados** que se corre con `./mvnw test` (en Windows, `mvnw test`):
+
+| Tipo | Cantidad | Qué cubre |
+|------|:--------:|-----------|
+| Unitarios con Mockito | 12 | Lógica de `VentaService`, `ProductoService` y `ClienteService` con los repositorios simulados |
+| Unitarios de seguridad | 7 | Emisión y validación de tokens JWT en `JwtService` |
+| Integración de punta a punta | 10 | La aplicación completa levantada en un puerto aleatorio, probada con pedidos HTTP reales |
+| Arranque del contexto | 1 | Que la aplicación inicie correctamente |
+
+Casos destacados:
+
+- **Venta transaccional:** una venta con dos ítems donde el segundo no tiene stock devuelve `409` y deja intacto el stock del primero (se verifica el rollback completo).
+- **Seguridad del token:** se rechazan los tokens con firma alterada, vencidos, firmados con otra clave o con formato inválido. También se prueba que un vendedor no pueda cambiar su rol a `ADMIN` editando el payload del token.
+- **Control de acceso por rol:** sin token o con token inválido la API responde `401`; un vendedor autenticado recibe `403` al intentar crear productos o gestionar usuarios.
+
 ## 🚀 Cómo correrlo
 
 Requisitos: JDK 21. No hace falta instalar Maven: el proyecto incluye el wrapper `mvnw`.
@@ -246,7 +264,7 @@ Para usar otras credenciales o una clave de firma propia, definir las variables 
 
 - [x] Productos, clientes y ventas, con descuento de stock transaccional
 - [x] Autenticación con JWT y roles (administrador / vendedor)
-- [ ] Tests unitarios y de integración (JUnit y Mockito)
+- [x] Tests unitarios y de integración (JUnit 5 y Mockito)
 - [ ] Documentación con Swagger / OpenAPI
 - [ ] Docker Compose con base de datos MySQL o PostgreSQL
 
