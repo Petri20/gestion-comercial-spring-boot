@@ -1,6 +1,6 @@
 # API de Gestión Comercial — Java y Spring Boot
 
-API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones, manejo centralizado de errores, **autenticación con JWT y roles** y **registro de ventas con descuento de stock transaccional**. Proyecto de portfolio personal, **en desarrollo**: hoy cubre productos, clientes, ventas, seguridad y una suite de 30 tests automatizados, y se va a ampliar con documentación Swagger y Docker.
+API REST de gestión comercial desarrollada con Java y Spring Boot, con arquitectura en capas, validaciones, manejo centralizado de errores, **autenticación con JWT y roles** y **registro de ventas con descuento de stock transaccional**. Proyecto de portfolio personal, **en desarrollo**: hoy cubre productos, clientes, ventas, seguridad y una suite de 31 tests automatizados y documentación interactiva con Swagger, y se va a ampliar con Docker.
 
 ## 🎯 Objetivo del proyecto
 
@@ -14,6 +14,7 @@ Llevar al backend un dominio que ya modelé en SQL y Excel (productos, clientes,
 - Spring Security (autenticación JWT y autorización por roles)
 - Bean Validation (Jakarta Validation)
 - JUnit 5, Mockito y AssertJ (tests unitarios y de integración)
+- springdoc-openapi (documentación OpenAPI 3 y Swagger UI)
 - H2 (base de datos en memoria, para desarrollo)
 - Maven
 - Postman (pruebas manuales de los endpoints)
@@ -32,6 +33,7 @@ src/main/java/com/valentin/gestion
 ├── usuario         # Usuario, Rol (ADMIN / VENDEDOR), gestión de usuarios y admin inicial
 ├── auth            # Login: valida credenciales y devuelve el token
 ├── seguridad       # SecurityConfig, JwtService y JwtAuthenticationFilter
+├── config          # OpenApiConfig: metadatos y esquema de seguridad de Swagger
 │
 └── error
     └── GlobalExceptionHandler.java   # Manejo centralizado de errores
@@ -59,6 +61,7 @@ La API es **stateless**: el servidor no guarda sesiones, el token lleva la infor
 | Recurso                                   | ADMIN | VENDEDOR |
 |--------------------------------------------|:-----:|:--------:|
 | Login (`/api/auth/login`)                  | ✅ público | ✅ público |
+| Documentación (Swagger UI)                 | ✅ público | ✅ público |
 | Consultar productos (GET)                  | ✅    | ✅       |
 | Crear, modificar o eliminar productos      | ✅    | ❌ (403) |
 | Clientes (consultar, crear, modificar)     | ✅    | ✅       |
@@ -74,6 +77,26 @@ No hay registro público: solo un administrador puede crear usuarios, para que n
 - El nombre de usuario está restringido (letras, números, punto, guion y guion bajo) y la contraseña exige un mínimo de 8 caracteres.
 - Las claves no se versionan: `JWT_SECRET` y `ADMIN_PASSWORD` se definen por variables de entorno. Los valores por defecto de `application.properties` son solo para desarrollo local.
 - El JWT está implementado a mano con las clases estándar de Java, aislado en `JwtService`, para entender cómo se firma y valida un token. En un entorno productivo se reemplazaría por una librería (jjwt o el soporte JWT de Spring Security) modificando únicamente esa clase.
+
+## 📖 Documentación interactiva (Swagger)
+
+Con la aplicación corriendo, la documentación completa está en **http://localhost:8080/swagger-ui.html** (la especificación OpenAPI en formato JSON, en `/v3/api-docs`). Cada endpoint incluye su descripción, ejemplos de pedido y las respuestas posibles, con sus errores (`400`, `403`, `404` y `409`).
+
+Para probar la API directamente desde el navegador:
+
+1. Ejecutar `POST /api/auth/login` con las credenciales del administrador y copiar el `token` de la respuesta.
+2. Apretar el botón **Authorize** y pegar el token.
+3. Probar cualquier endpoint: los permisos se aplican según el rol del usuario.
+
+![Swagger UI](docs/swagger-ui.png)
+
+Ejemplo del endpoint de ventas, con su descripción transaccional, el ejemplo de pedido y la respuesta exitosa:
+
+![Endpoint POST /api/ventas en Swagger](docs/ventas1.png)
+
+Y sus respuestas de error documentadas (`400`, `401`, `404` y `409`):
+
+![Respuestas de error de POST /api/ventas](docs/ventas2.png)
 
 ## 🔌 Endpoints
 
@@ -222,20 +245,23 @@ Ejemplo de permisos insuficientes (`403 Forbidden`):
 
 ## 🧪 Tests
 
-Suite de **30 tests automatizados** que se corre con `./mvnw test` (en Windows, `mvnw test`):
+Suite de **31 tests automatizados** que se corre con `./mvnw test` (en Windows, `mvnw test`):
 
 | Tipo | Cantidad | Qué cubre |
 |------|:--------:|-----------|
 | Unitarios con Mockito | 12 | Lógica de `VentaService`, `ProductoService` y `ClienteService` con los repositorios simulados |
 | Unitarios de seguridad | 7 | Emisión y validación de tokens JWT en `JwtService` |
-| Integración de punta a punta | 10 | La aplicación completa levantada en un puerto aleatorio, probada con pedidos HTTP reales |
+| Integración de punta a punta | 11 | La aplicación completa levantada en un puerto aleatorio, probada con pedidos HTTP reales |
 | Arranque del contexto | 1 | Que la aplicación inicie correctamente |
 
 Casos destacados:
 
 - **Venta transaccional:** una venta con dos ítems donde el segundo no tiene stock devuelve `409` y deja intacto el stock del primero (se verifica el rollback completo).
 - **Seguridad del token:** se rechazan los tokens con firma alterada, vencidos, firmados con otra clave o con formato inválido. También se prueba que un vendedor no pueda cambiar su rol a `ADMIN` editando el payload del token.
+- **Documentación pública:** se verifica que la especificación OpenAPI sea accesible sin token y describa los endpoints.
 - **Control de acceso por rol:** sin token o con token inválido la API responde `401`; un vendedor autenticado recibe `403` al intentar crear productos o gestionar usuarios.
+
+![Resultado de los tests](docs/tests.png)
 
 ## 🚀 Cómo correrlo
 
@@ -249,7 +275,7 @@ Requisitos: JDK 21. No hace falta instalar Maven: el proyecto incluye el wrapper
 mvnw spring-boot:run
 ```
 
-La API queda escuchando en `http://localhost:8080`.
+La API queda escuchando en `http://localhost:8080`, y la documentación interactiva en `http://localhost:8080/swagger-ui.html`.
 
 Al iniciar se crea automáticamente un usuario administrador:
 
@@ -265,7 +291,7 @@ Para usar otras credenciales o una clave de firma propia, definir las variables 
 - [x] Productos, clientes y ventas, con descuento de stock transaccional
 - [x] Autenticación con JWT y roles (administrador / vendedor)
 - [x] Tests unitarios y de integración (JUnit 5 y Mockito)
-- [ ] Documentación con Swagger / OpenAPI
+- [x] Documentación con Swagger / OpenAPI
 - [ ] Docker Compose con base de datos MySQL o PostgreSQL
 
 ## 📌 Sobre este proyecto
