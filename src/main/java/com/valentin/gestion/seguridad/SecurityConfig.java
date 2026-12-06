@@ -34,6 +34,10 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 
+                        // Documentación de la API (Swagger UI y especificación OpenAPI): pública.
+                        // La documentación en sí no expone datos; los endpoints siguen protegidos.
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+
                         // Solo ADMIN: gestión de usuarios y alta/modificación/baja de productos
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/productos/**").hasRole("ADMIN")

@@ -80,6 +80,15 @@ class ApiIntegrationTest {
         assertThat(respuesta.statusCode()).isEqualTo(201);
     }
 
+    @Test
+    void documentacionOpenApi_esPublicaYDescribeLaApi() throws Exception {
+        HttpResponse<String> respuesta = enviar("GET", "/v3/api-docs", null, null);
+
+        assertThat(respuesta.statusCode()).isEqualTo(200);
+        assertThat(respuesta.body()).contains("\"openapi\"");
+        assertThat(respuesta.body()).contains("/api/ventas");
+    }
+
     // ------------------------------------------------------------------- ventas
 
     @Test
